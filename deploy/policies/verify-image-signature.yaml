@@ -1,38 +1,47 @@
-# Politique d'admission : seules les images signées par NOTRE pipeline (branche main)
-# et accompagnées d'une attestation SBOM CycloneDX peuvent tourner dans "staging".
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Politique d'admission (Kyverno >= 1.20, CEL) : seules les images signées par NOTRE pipeline
+# (workflow container.yml sur main) ET accompagnées d'une attestation SBOM CycloneDX
+# peuvent tourner dans le namespace "staging".
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-notes-image-signature
 spec:
-  validationFailureAction: Enforce
-  background: false
-  webhookTimeoutSeconds: 30
-  rules:
-    - name: cosign-keyless-et-sbom
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [staging]
-      verifyImages:
-        - imageReferences: ["ghcr.io/ayaunkn/devsecops-notes*"]
-          required: true
-          verifyDigest: true
-          mutateDigest: true
-          attestors:
-            - entries:
-                - keyless:
-                    subject: "https://github.com/ayaunkn/devsecops-notes/.github/workflows/container.yml@refs/heads/main"
-                    issuer: "https://token.actions.githubusercontent.com"
-                    rekor:
-                      url: https://rekor.sigstore.dev
-          attestations:
-            - type: https://cyclonedx.org/bom
-              attestors:
-                - entries:
-                    - keyless:
-                        subject: "https://github.com/ayaunkn/devsecops-notes/.github/workflows/container.yml@refs/heads/main"
-                        issuer: "https://token.actions.githubusercontent.com"
-                        rekor:
-                          url: https://rekor.sigstore.dev
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        resources: [pods]
+        operations: [CREATE, UPDATE]
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: staging
+  matchImageReferences:
+    - glob: "ghcr.io/ayaunkn/devsecops-notes*"
+  validationConfigurations:
+    required: true
+    verifyDigest: true
+    mutateDigest: true
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - subject: "https://github.com/ayaunkn/devsecops-notes/.github/workflows/container.yml@refs/heads/main"
+              issuer: "https://token.actions.githubusercontent.com"
+        ctlog:
+          url: https://rekor.sigstore.dev
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://cyclonedx.org/bom
+  validations:
+    - expression: >-
+        images.containers.filter(i, i.startsWith('ghcr.io/ayaunkn/devsecops-notes'))
+        .map(i, verifyImageSignatures(i, [attestors.pipeline])).all(n, n > 0)
+      message: "Image refusée : signature Cosign absente ou non émise par container.yml@main"
+    - expression: >-
+        images.containers.filter(i, i.startsWith('ghcr.io/ayaunkn/devsecops-notes'))
+        .map(i, verifyAttestationSignatures(i, attestations.sbom, [attestors.pipeline])).all(n, n > 0)
+      message: "Image refusée : attestation SBOM CycloneDX absente ou non signée"

@@ -62,14 +62,19 @@ jobs:
         run: |
           kubectl apply -f deploy/namespace-staging.yaml
           kubectl apply -f deploy/policies/
-          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+          kubectl get validatingpolicies,imagevalidatingpolicies
 
       - name: Test négatif 1 - image d'un registre non autorisé (doit être REFUSÉE)
         run: |
-          if kubectl run interdit --image=nginx -n staging 2> refus.txt; then
-            echo "❌ nginx a été accepté : la politique ne fonctionne pas"; exit 1
-          fi
-          cat refus.txt
+          # la politique peut mettre quelques secondes à être active : on réessaie
+          for i in $(seq 1 12); do
+            if kubectl run interdit --image=nginx -n staging 2> refus.txt; then
+              kubectl delete pod interdit -n staging --wait=false; sleep 5
+            else
+              cat refus.txt; break
+            fi
+          done
+          grep -q "refusée" refus.txt || { echo "❌ nginx a été accepté : la politique ne fonctionne pas"; exit 1; }
           echo "- ✅ Registre non autorisé refusé" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test négatif 2 - conteneur privilégié (doit être REFUSÉ)
