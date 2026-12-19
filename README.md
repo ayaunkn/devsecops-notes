@@ -1,0 +1,47 @@
+# Notes App : démo DevSecOps (PFA)
+
+Petite application **web + API + PostgreSQL** (Flask) servant de support à la chaîne CI/CD sécurisée.
+
+## Lancer en local
+
+```bash
+cp .env.example .env          # puis change le mot de passe
+docker compose up --build
+# http://localhost:8000  et  http://localhost:8000/api/notes
+curl -X POST localhost:8000/api/notes -H 'Content-Type: application/json' -d '{"title":"Hello"}'
+```
+
+Sans Docker :
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+ruff check . && pytest --cov=app
+flask --app app.main run
+```
+
+## API
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/health` | état de l'app |
+| GET | `/api/notes` | liste des notes |
+| POST | `/api/notes` | créer `{title, content}` |
+| GET | `/api/notes/<id>` | lire une note |
+| DELETE | `/api/notes/<id>` | supprimer |
+
+## Pipeline (Phase 1)
+
+`.github/workflows/ci.yml` : lint (ruff) → tests + couverture (pytest) → build de l'image → smoke test.
+
+Bonnes pratiques déjà appliquées : Dockerfile multi-stage, utilisateur non root (uid 10001),
+image `slim`, HEALTHCHECK, `.dockerignore`, conteneur `read_only` + `no-new-privileges`,
+en-têtes de sécurité HTTP, secrets hors du dépôt (`.env` ignoré), `permissions: contents: read`.
+
+## Roadmap
+- [x] Phase 1 : app + CI de base
+- [ ] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA)
+- [ ] Phase 3 : Hadolint, Trivy image, Syft (SBOM), Cosign, Checkov
+- [ ] Phase 4 : déploiement staging (k3s/Helm) + OWASP ZAP
+- [ ] Phase 5 : durcissement (pin par digest, OIDC, branch protection, Scorecard)
+- [ ] Phase 6 : DefectDojo, métriques, démo

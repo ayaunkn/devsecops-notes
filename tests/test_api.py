@@ -1,0 +1,42 @@
+import pytest
+
+from app.main import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    app = create_app(f"sqlite:///{tmp_path / 'test.db'}")
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+def test_health(client):
+    assert client.get("/health").json == {"status": "ok"}
+
+
+def test_create_and_get_note(client):
+    r = client.post("/api/notes", json={"title": "Bonjour", "content": "test"})
+    assert r.status_code == 201
+    note_id = r.json["id"]
+    assert client.get(f"/api/notes/{note_id}").json["title"] == "Bonjour"
+
+
+def test_title_required(client):
+    assert client.post("/api/notes", json={}).status_code == 400
+
+
+def test_delete_note(client):
+    note_id = client.post("/api/notes", json={"title": "x"}).json["id"]
+    assert client.delete(f"/api/notes/{note_id}").status_code == 204
+    assert client.get(f"/api/notes/{note_id}").status_code == 404
+
+
+def test_security_headers(client):
+    r = client.get("/")
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert "Content-Security-Policy" in r.headers
+
+
+def test_xss_escaped(client):
+    client.post("/api/notes", json={"title": "<script>alert(1)</script>"})
+    assert b"<script>alert(1)</script>" not in client.get("/").data

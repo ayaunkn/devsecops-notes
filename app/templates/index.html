@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Notes DevSecOps</title></head>
+<body>
+  <h1>Notes</h1>
+  <ul>
+  {% for n in notes %}
+    <li><strong>{{ n.title }}</strong> : {{ n.content }}</li>
+  {% else %}
+    <li>Aucune note. Utilise POST /api/notes pour en créer.</li>
+  {% endfor %}
+  </ul>
+</body>
+</html>
