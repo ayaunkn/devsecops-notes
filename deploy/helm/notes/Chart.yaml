@@ -1,0 +1,6 @@
+apiVersion: v2
+name: notes
+description: Application Notes (démo DevSecOps) + PostgreSQL, durcie pour Pod Security "restricted"
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

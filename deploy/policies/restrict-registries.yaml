@@ -1,0 +1,21 @@
+# Politique d'admission : seuls nos registres de confiance sont autorisés dans "staging".
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: registres-autorises
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [staging]
+      validate:
+        message: "Image refusée : seuls ghcr.io/ayaunkn/* et postgres (officielle, par digest) sont autorisés."
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/ayaunkn/* | postgres:*@sha256:*"

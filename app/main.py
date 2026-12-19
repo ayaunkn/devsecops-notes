@@ -3,6 +3,7 @@ import os
 
 from flask import Flask, jsonify, render_template, request
 from sqlalchemy import Column, Integer, String, create_engine, select
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Session
 
 
@@ -20,9 +21,28 @@ class Note(Base):
         return {"id": self.id, "title": self.title, "content": self.content}
 
 
+def database_url_from_env():
+    """URL de la base. Le mot de passe est lu dans un FICHIER (secret monté), pas une variable."""
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    password_file = os.environ.get("DB_PASSWORD_FILE")
+    if password_file:
+        with open(password_file, encoding="utf-8") as f:
+            password = f.read().strip()
+        return URL.create(
+            "postgresql+psycopg",
+            username=os.environ.get("DB_USER", "notes"),
+            password=password,
+            host=os.environ.get("DB_HOST", "localhost"),
+            port=int(os.environ.get("DB_PORT", "5432")),
+            database=os.environ.get("DB_NAME", "notes"),
+        )
+    return "sqlite:///notes.db"
+
+
 def create_app(database_url=None):
     app = Flask(__name__)
-    url = database_url or os.environ.get("DATABASE_URL", "sqlite:///notes.db")
+    url = database_url or database_url_from_env()
     engine = create_engine(url)
     Base.metadata.create_all(engine)
 

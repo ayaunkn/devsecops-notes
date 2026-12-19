@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-db
+  namespace: {{ .Release.Namespace }}
+  labels: { app: notes-db }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notes-db }
+  template:
+    metadata:
+      labels: { app: notes-db }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10002       # UID élevé (> 10000) pour éviter tout conflit avec l'hôte
+        runAsGroup: 10002
+        fsGroup: 10002
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          imagePullPolicy: Always
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: {{ .Values.postgres.user | quote }} }
+            - { name: POSTGRES_DB, value: {{ .Values.postgres.database | quote }} }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/db/password
+          securityContext:
+            {{- include "notes.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources.postgres | nindent 12 }}
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", {{ .Values.postgres.user | quote }}] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", {{ .Values.postgres.user | quote }}] }
+            periodSeconds: 10
+            initialDelaySeconds: 20
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: db-secret, mountPath: /run/secrets/db, readOnly: true }
+      volumes:
+        - { name: data, emptyDir: {} }   # staging éphémère : pas de volume persistant
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+        - name: db-secret
+          secret: { secretName: notes-db }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: { app: notes-db }
+  ports: [{ port: 5432, targetPort: 5432 }]

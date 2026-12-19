@@ -1,0 +1,9 @@
+# Namespace staging avec Pod Security Standards "restricted" en mode bloquant
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted

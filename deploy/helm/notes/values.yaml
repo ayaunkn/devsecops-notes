@@ -1,0 +1,19 @@
+# Image de l'application : TOUJOURS référencée par digest (immuable et signée)
+image:
+  repository: ghcr.io/ayaunkn/devsecops-notes
+  digest: ""            # sha256:... fourni par le pipeline
+replicas: 2
+
+postgres:
+  # Image officielle épinglée par digest
+  image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+  user: notes
+  database: notes
+
+resources:
+  app:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  postgres:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }

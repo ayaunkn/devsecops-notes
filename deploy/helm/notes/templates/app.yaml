@@ -1,0 +1,58 @@
+{{- if not .Values.image.digest }}{{ fail "image.digest est obligatoire : on ne déploie qu'une image référencée par digest" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes
+  namespace: {{ .Release.Namespace }}
+  labels: { app: notes }
+spec:
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }   # zéro interruption
+  selector:
+    matchLabels: { app: notes }
+  template:
+    metadata:
+      labels: { app: notes }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          imagePullPolicy: Always
+          ports: [{ containerPort: 8000 }]
+          env:
+            - { name: DB_HOST, value: notes-db }
+            - { name: DB_USER, value: {{ .Values.postgres.user | quote }} }
+            - { name: DB_NAME, value: {{ .Values.postgres.database | quote }} }
+            - { name: DB_PASSWORD_FILE, value: /run/secrets/db/password }   # secret en fichier, pas en variable
+          securityContext:
+            {{- include "notes.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources.app | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 10
+            initialDelaySeconds: 10
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }   # gunicorn a besoin d'un /tmp inscriptible
+            - { name: db-secret, mountPath: /run/secrets/db, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - name: db-secret
+          secret: { secretName: notes-db }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: { app: notes }
+  ports: [{ port: 80, targetPort: 8000 }]

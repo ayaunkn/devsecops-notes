@@ -1,0 +1,38 @@
+# Politique d'admission : seules les images signées par NOTRE pipeline (branche main)
+# et accompagnées d'une attestation SBOM CycloneDX peuvent tourner dans "staging".
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-notes-image-signature
+spec:
+  validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: cosign-keyless-et-sbom
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [staging]
+      verifyImages:
+        - imageReferences: ["ghcr.io/ayaunkn/devsecops-notes*"]
+          required: true
+          verifyDigest: true
+          mutateDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/ayaunkn/devsecops-notes/.github/workflows/container.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://cyclonedx.org/bom
+              attestors:
+                - entries:
+                    - keyless:
+                        subject: "https://github.com/ayaunkn/devsecops-notes/.github/workflows/container.yml@refs/heads/main"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev

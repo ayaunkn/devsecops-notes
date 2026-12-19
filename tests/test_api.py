@@ -1,6 +1,6 @@
 import pytest
 
-from app.main import create_app
+from app.main import create_app, database_url_from_env
 
 
 @pytest.fixture
@@ -40,3 +40,13 @@ def test_security_headers(client):
 def test_xss_escaped(client):
     client.post("/api/notes", json={"title": "<script>alert(1)</script>"})
     assert b"<script>alert(1)</script>" not in client.get("/").data
+
+
+def test_db_password_from_file(tmp_path, monkeypatch):
+    secret = tmp_path / "password"
+    secret.write_text("s3cr3t\n")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("DB_PASSWORD_FILE", str(secret))
+    monkeypatch.setenv("DB_HOST", "notes-db")
+    url = database_url_from_env()
+    assert url.password == "s3cr3t" and url.host == "notes-db"

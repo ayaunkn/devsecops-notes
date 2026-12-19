@@ -64,10 +64,21 @@ cosign verify ghcr.io/<pseudo>/<depot>@sha256:<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+## Déploiement staging + DAST (Phase 4)
+
+`.github/workflows/deploy-staging.yml` se lance quand **Container** réussit sur `main` :
+cluster Kubernetes éphémère (kind) → Kyverno + namespace *restricted* → 2 tests négatifs
+(image non autorisée, pod privilégié : doivent être refusés) → `helm upgrade` de l'image **par digest**
+→ tests fonctionnels → **OWASP ZAP** baseline (rapport HTML en artefact).
+
+- Chart Helm : `deploy/helm/notes` (non-root, FS en lecture seule, `drop: ALL`, seccomp, NetworkPolicy,
+  mot de passe généré et monté en fichier).
+- Politiques : `deploy/policies/` · règles ZAP : `.zap/rules.tsv`.
+
 ## Roadmap
 - [x] Phase 1 : app + CI de base
 - [x] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA), Dependabot
 - [x] Phase 3 : Hadolint, Checkov, Trivy image, Syft (SBOM), Cosign
-- [ ] Phase 4 : déploiement staging (k3s/Helm) + OWASP ZAP
+- [x] Phase 4 : staging Kubernetes (kind) via Helm, Kyverno, Pod Security, OWASP ZAP
 - [ ] Phase 5 : durcissement (pin par digest, OIDC, branch protection, Scorecard)
 - [ ] Phase 6 : DefectDojo, métriques, démo

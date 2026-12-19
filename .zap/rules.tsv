@@ -1,0 +1,13 @@
+10020	FAIL	Anti-clickjacking Header (X-Frame-Options)
+10021	FAIL	X-Content-Type-Options Header Missing
+10038	FAIL	Content Security Policy (CSP) Header Not Set
+10010	FAIL	Cookie No HttpOnly Flag
+10011	FAIL	Cookie Without Secure Flag
+10054	FAIL	Cookie without SameSite Attribute
+10062	FAIL	PII Disclosure
+10097	FAIL	Hash Disclosure
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40018	FAIL	SQL Injection
+90022	FAIL	Application Error Disclosure
+10035	WARN	Strict-Transport-Security Header (staging en HTTP)

@@ -27,6 +27,17 @@ puis on durcit les seuils phase après phase.
 Règle de déploiement : **seule une image référencée par digest, signée par le workflow
 `container.yml` de la branche `main`, avec une attestation SBOM valide, est déployable.**
 
+### Phase 4 : déploiement et DAST
+
+| Contrôle | Outil | Bloque si… |
+|---|---|---|
+| Admission : signature | Kyverno `verifyImages` | image non signée par `container.yml@main` ou sans attestation SBOM |
+| Admission : registres | Kyverno | image hors `ghcr.io/ayaunkn/*` ou `postgres@sha256` |
+| Pod Security Standards | label `restricted` sur le namespace | conteneur root, privilégié, capacités, pas de seccomp |
+| Manifestes K8s / Helm | Checkov | tout check en échec |
+| Déploiement | Helm `--rollback-on-failure` | pods non prêts → retour automatique à la version précédente |
+| DAST | OWASP ZAP baseline | règle classée **FAIL** dans `.zap/rules.tsv` (en-têtes de sécurité, XSS, SQLi, cookies…) |
+
 ## 3. Délais de correction (SLA)
 | Sévérité (CVSS) | Délai |
 |---|---|

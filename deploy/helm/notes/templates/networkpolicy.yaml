@@ -1,0 +1,28 @@
+# Seule l'application peut parler à la base de données
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notes-db-only-from-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: notes-db }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: notes }
+      ports: [{ port: 5432 }]
+---
+# L'application n'accepte que le trafic HTTP sur son port
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notes-app-http-only
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: notes }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8000 }]
