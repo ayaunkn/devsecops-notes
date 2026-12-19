@@ -16,4 +16,5 @@ USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "app.main:app"]
+# --preload : l'app (et la création des tables) est chargée une seule fois, avant les workers
+CMD ["gunicorn", "--preload", "--bind", "0.0.0.0:8000", "--workers", "2", "app.main:app"]
