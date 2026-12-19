@@ -51,10 +51,23 @@ pre-commit install          # puis chaque git commit lance gitleaks + ruff
 pre-commit run --all-files  # lancer manuellement sur tout le dépôt
 ```
 
+## Conteneurs et supply chain (Phase 3)
+
+`.github/workflows/container.yml` : Hadolint → Checkov → build → Trivy image → SBOM (Syft)
+→ push `ghcr.io` → signature **Cosign keyless** + attestation SBOM → vérification.
+
+Vérifier soi-même une image publiée :
+
+```bash
+cosign verify ghcr.io/<pseudo>/<depot>@sha256:<digest> \
+  --certificate-identity "https://github.com/<pseudo>/<depot>/.github/workflows/container.yml@refs/heads/main" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Roadmap
 - [x] Phase 1 : app + CI de base
 - [x] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA), Dependabot
-- [ ] Phase 3 : Hadolint, Trivy image, Syft (SBOM), Cosign, Checkov
+- [x] Phase 3 : Hadolint, Checkov, Trivy image, Syft (SBOM), Cosign
 - [ ] Phase 4 : déploiement staging (k3s/Helm) + OWASP ZAP
 - [ ] Phase 5 : durcissement (pin par digest, OIDC, branch protection, Scorecard)
 - [ ] Phase 6 : DefectDojo, métriques, démo

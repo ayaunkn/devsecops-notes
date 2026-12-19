@@ -14,6 +14,19 @@ puis on durcit les seuils phase après phase.
 | SCA | Trivy fs | CI | SARIF (+ licences) | CVE **CRITICAL ou HIGH avec correctif disponible** |
 | SCA | pip-audit | CI | JSON | jamais (audit, recoupement avec Trivy) |
 
+### Phase 3 : conteneurs et chaîne d'approvisionnement
+
+| Contrôle | Outil | Bloque si… |
+|---|---|---|
+| Lint Dockerfile | Hadolint | règle de niveau **warning** ou plus |
+| IaC + workflows | Checkov | **tout** check en échec (sauf exception `skip-check` justifiée) |
+| Scan d'image | Trivy image | CVE **CRITICAL/HIGH avec correctif** dans l'image finale |
+| SBOM | Syft (CycloneDX + SPDX) | jamais (inventaire, joint à l'image) |
+| Signature | Cosign keyless (OIDC GitHub → Sigstore) | signature ou attestation SBOM **non vérifiable** |
+
+Règle de déploiement : **seule une image référencée par digest, signée par le workflow
+`container.yml` de la branche `main`, avec une attestation SBOM valide, est déployable.**
+
 ## 3. Délais de correction (SLA)
 | Sévérité (CVSS) | Délai |
 |---|---|
@@ -39,5 +52,4 @@ Chaque exception indique : **justification, responsable, date d'expiration**.
 Un secret réellement fuité n'est **jamais** une exception : il est révoqué puis remplacé.
 
 ## 5. Évolution prévue
-- Phase 3 : scan d'image (Trivy), lint Dockerfile (Hadolint), IaC (Checkov), SBOM, signature.
 - Après stabilisation : Semgrep WARNING et Trivy MEDIUM passent en bloquant.

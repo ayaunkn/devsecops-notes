@@ -1,0 +1,137 @@
+name: Container
+
+# Phase 3 : sécurité des conteneurs et de la chaîne d'approvisionnement.
+# Dockerfile lint -> IaC scan -> build -> scan image -> SBOM -> push -> signature -> vérification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HADOLINT_IMAGE: hadolint/hadolint:v2.17.0
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  SYFT_IMAGE: anchore/syft:v1.58.0
+
+jobs:
+  lint-iac:
+    name: Hadolint + Checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hadolint - lint du Dockerfile (BLOQUANT >= warning)
+        run: docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" $HADOLINT_IMAGE < Dockerfile
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install checkov==3.4.15
+      - name: Checkov - IaC (BLOQUANT)
+        run: checkov -d . --config-file .checkov.yaml -o cli -o sarif --output-file-path console,checkov.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-checkov
+          path: checkov.sarif
+          if-no-files-found: ignore
+
+  build-scan-sign:
+    name: Build, scan, SBOM, signature
+    needs: lint-iac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write       # push vers ghcr.io
+      id-token: write       # jeton OIDC pour la signature Cosign "keyless"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nom de l'image (en minuscules)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: docker build -t "$IMAGE:${{ github.sha }}" .
+
+      - name: Trivy image - rapport complet (audit)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" $TRIVY_IMAGE \
+            image "$IMAGE:${{ github.sha }}" --format sarif --output /out/trivy-image.sarif
+
+      - name: Trivy image - CRITICAL/HIGH corrigeables (BLOQUANT)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" $TRIVY_IMAGE \
+            image "$IMAGE:${{ github.sha }}" --severity CRITICAL,HIGH --ignore-unfixed \
+            --ignorefile /src/.trivyignore --exit-code 1
+
+      - name: SBOM (Syft) - CycloneDX + SPDX
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" $SYFT_IMAGE \
+            "$IMAGE:${{ github.sha }}" \
+            -o cyclonedx-json=/out/sbom.cdx.json -o spdx-json=/out/sbom.spdx.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom-et-scan-image
+          path: |
+            sbom.cdx.json
+            sbom.spdx.json
+            trivy-image.sarif
+          if-no-files-found: ignore
+
+      # ---- À partir d'ici : uniquement sur main (pas sur les Pull Requests) ----
+      - name: Connexion à GitHub Container Registry
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push + récupération du digest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          docker push "$IMAGE:${{ github.sha }}"
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${{ github.sha }}")
+          echo "IMAGE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
+          echo "Image poussée : $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: sigstore/cosign-installer@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+      - name: Signature Cosign (keyless, OIDC GitHub) + attestation SBOM
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          cosign sign --yes "$IMAGE_DIGEST"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE_DIGEST"
+
+      - name: Vérification de la signature et de l'attestation
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          ID="https://github.com/${{ github.repository }}/.github/workflows/container.yml@refs/heads/main"
+          ISSUER="https://token.actions.githubusercontent.com"
+          cosign verify --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER" "$IMAGE_DIGEST"
+          cosign verify-attestation --type cyclonedx \
+            --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER" "$IMAGE_DIGEST" > /dev/null
+          echo "Signature et SBOM vérifiés ✅" >> "$GITHUB_STEP_SUMMARY"
+
+  upload-sarif:
+    name: Publication dans GitHub Security
+    needs: [lint-iac, build-scan-sign]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: rapports
+          merge-multiple: true
+      - name: Ne garder que les SARIF
+        run: find rapports -type f ! -name '*.sarif' -delete
+      - uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: rapports

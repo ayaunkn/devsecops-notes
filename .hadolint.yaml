@@ -1,0 +1,2 @@
+# Lint du Dockerfile : échec dès le niveau "warning"
+failure-threshold: warning

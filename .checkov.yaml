@@ -1,0 +1,9 @@
+# Analyse IaC : Dockerfile, docker-compose (via kubernetes/helm/terraform plus tard) et workflows GitHub
+framework:
+  - dockerfile
+  - github_actions
+  - secrets
+quiet: true
+compact: true
+# Exceptions justifiées (format : ID de règle)
+skip-check: []
