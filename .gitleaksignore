@@ -1,0 +1,2 @@
+# Empreintes (fingerprints) de faux positifs Gitleaks, une par ligne.
+# Format donné par gitleaks dans son rapport : <commit>:<fichier>:<règle>:<ligne>

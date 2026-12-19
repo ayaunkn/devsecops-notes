@@ -1,0 +1,114 @@
+name: Security
+
+# Phase 2 : sécurité du code source (secrets, SAST, SCA).
+# Seuils : voir SECURITY-POLICY.md
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tout l'historique : un secret supprimé reste dans Git
+      - name: Gitleaks (BLOQUANT)
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo $GITLEAKS_IMAGE \
+            git /repo --redact --verbose \
+            --report-format sarif --report-path /repo/gitleaks.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-gitleaks
+          path: gitleaks.sarif
+          if-no-files-found: ignore
+
+  sast:
+    name: SAST (Semgrep + Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install semgrep==1.190.0 bandit[sarif]==1.9.4
+      - name: Semgrep - rapport complet (audit)
+        run: |
+          semgrep scan --config p/python --config p/flask --config p/owasp-top-ten \
+            --metrics=off --sarif --output semgrep.sarif
+      - name: Semgrep - sévérité ERROR (BLOQUANT)
+        run: |
+          semgrep scan --config p/python --config p/flask --config p/owasp-top-ten \
+            --metrics=off --severity ERROR --error
+      - name: Bandit - rapport complet (audit)
+        run: bandit -r app -f sarif -o bandit.sarif --exit-zero
+      - name: Bandit - sévérité HIGH (BLOQUANT)
+        run: bandit -r app --severity-level high --confidence-level medium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports-sast
+          path: "*.sarif"
+
+  sca:
+    name: SCA (pip-audit + Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.10.1
+      - name: pip-audit (audit)
+        run: pip-audit -r requirements.txt --format json --output pip-audit.json || true
+      - name: Trivy - dépendances + licences, rapport complet (audit)
+        run: |
+          docker run --rm -v "$PWD:/src" $TRIVY_IMAGE fs /src \
+            --scanners vuln,license --format sarif --output /src/trivy-fs.sarif
+      - name: Trivy - CRITICAL/HIGH corrigeables (BLOQUANT)
+        run: |
+          docker run --rm -v "$PWD:/src" $TRIVY_IMAGE fs /src \
+            --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+            --ignorefile /src/.trivyignore --exit-code 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports-sca
+          path: |
+            pip-audit.json
+            trivy-fs.sarif
+
+  # Publication dans l'onglet "Security > Code scanning" de GitHub
+  # (gratuit pour les dépôts publics ; ignoré sans erreur sinon).
+  upload-sarif:
+    name: Publication dans GitHub Security
+    needs: [secrets, sast, sca]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: rapports
+          merge-multiple: true
+      - uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: rapports

@@ -1,0 +1,43 @@
+# Politique de sécurité du pipeline
+
+## 1. Principe
+On démarre en **mode audit** (on mesure tout, on ne bloque que le plus grave),
+puis on durcit les seuils phase après phase.
+
+## 2. Contrôles et seuils (Phase 2)
+
+| Contrôle | Outil | Où | Rapport complet | Bloque le pipeline si… |
+|---|---|---|---|---|
+| Secrets | Gitleaks | pre-commit + CI (tout l'historique) | SARIF | **n'importe quel secret** détecté |
+| SAST | Semgrep (p/python, p/flask, p/owasp-top-ten) | CI | SARIF | règle de sévérité **ERROR** |
+| SAST | Bandit | CI | SARIF | sévérité **HIGH** (confiance ≥ medium) |
+| SCA | Trivy fs | CI | SARIF (+ licences) | CVE **CRITICAL ou HIGH avec correctif disponible** |
+| SCA | pip-audit | CI | JSON | jamais (audit, recoupement avec Trivy) |
+
+## 3. Délais de correction (SLA)
+| Sévérité (CVSS) | Délai |
+|---|---|
+| Critique (9.0-10) | 48 h, bloquant |
+| Haute (7.0-8.9) | 7 jours, bloquant |
+| Moyenne (4.0-6.9) | 30 jours |
+| Basse (< 4.0) | au prochain cycle |
+
+Pour prioriser deux vulnérabilités de même sévérité, on regarde l'**EPSS** (probabilité d'exploitation)
+et la présence dans le catalogue **CISA KEV**.
+
+## 4. Gestion des faux positifs et exceptions
+Toute exception est **versionnée** et passe par une **revue de code** (Pull Request).
+
+| Outil | Mécanisme |
+|---|---|
+| Gitleaks | empreinte dans `.gitleaksignore` |
+| Semgrep | commentaire `# nosemgrep: <id-règle>` sur la ligne |
+| Bandit | commentaire `# nosec B<numéro>` sur la ligne |
+| Trivy | identifiant CVE dans `.trivyignore` |
+
+Chaque exception indique : **justification, responsable, date d'expiration**.
+Un secret réellement fuité n'est **jamais** une exception : il est révoqué puis remplacé.
+
+## 5. Évolution prévue
+- Phase 3 : scan d'image (Trivy), lint Dockerfile (Hadolint), IaC (Checkov), SBOM, signature.
+- Après stabilisation : Semgrep WARNING et Trivy MEDIUM passent en bloquant.

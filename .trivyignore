@@ -1,0 +1,4 @@
+# Exceptions SCA acceptées. Une ligne = un identifiant CVE.
+# Chaque exception DOIT avoir : justification, responsable, date d'expiration.
+# Exemple :
+# CVE-2099-12345  # faux positif : fonction non utilisée - resp. MAMAK - expire 2027-03-01

@@ -38,9 +38,22 @@ Bonnes pratiques déjà appliquées : Dockerfile multi-stage, utilisateur non ro
 image `slim`, HEALTHCHECK, `.dockerignore`, conteneur `read_only` + `no-new-privileges`,
 en-têtes de sécurité HTTP, secrets hors du dépôt (`.env` ignoré), `permissions: contents: read`.
 
+## Sécurité du code (Phase 2)
+
+`.github/workflows/security.yml` : secrets (Gitleaks) · SAST (Semgrep, Bandit) · SCA (Trivy, pip-audit).
+Seuils, SLA et gestion des faux positifs : voir [SECURITY-POLICY.md](SECURITY-POLICY.md).
+
+Pour les développeurs, activer les contrôles avant commit :
+
+```bash
+pip install -r requirements-dev.txt
+pre-commit install          # puis chaque git commit lance gitleaks + ruff
+pre-commit run --all-files  # lancer manuellement sur tout le dépôt
+```
+
 ## Roadmap
 - [x] Phase 1 : app + CI de base
-- [ ] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA)
+- [x] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA), Dependabot
 - [ ] Phase 3 : Hadolint, Trivy image, Syft (SBOM), Cosign, Checkov
 - [ ] Phase 4 : déploiement staging (k3s/Helm) + OWASP ZAP
 - [ ] Phase 5 : durcissement (pin par digest, OIDC, branch protection, Scorecard)

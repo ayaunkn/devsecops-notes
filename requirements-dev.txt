@@ -1,4 +1,7 @@
 -r requirements.txt
 pytest==8.4.2
 pytest-cov==7.0.0
-ruff==0.14.1
+ruff==0.17.8
+bandit==1.9.4
+pip-audit==2.10.1
+pre-commit==4.7.0
