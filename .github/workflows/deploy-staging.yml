@@ -64,36 +64,27 @@ jobs:
           kubectl apply -f deploy/policies/
           kubectl get validatingpolicies,imagevalidatingpolicies
 
-      - name: Test négatif 1 - image d'un registre non autorisé (doit être REFUSÉE)
+      - name: Test négatif 1 - registre non autorisé (doit être REFUSÉ par Kyverno)
         run: |
           # la politique peut mettre quelques secondes à être active : on réessaie
           for i in $(seq 1 12); do
-            if kubectl run interdit --image=nginx -n staging 2> refus.txt; then
-              kubectl delete pod interdit -n staging --wait=false; sleep 5
+            if kubectl apply -f deploy/tests-negatifs/registre-interdit.yaml 2> refus.txt; then
+              kubectl delete -f deploy/tests-negatifs/registre-interdit.yaml --wait=false; sleep 5
             else
               cat refus.txt; break
             fi
           done
-          grep -q "refusée" refus.txt || { echo "❌ nginx a été accepté : la politique ne fonctionne pas"; exit 1; }
-          echo "- ✅ Registre non autorisé refusé" >> "$GITHUB_STEP_SUMMARY"
+          grep -qE "restrict-image-registries|refusée" refus.txt || { echo "❌ nginx a été accepté : la politique ne fonctionne pas"; exit 1; }
+          echo "- ✅ Registre non autorisé refusé par Kyverno" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Test négatif 2 - conteneur privilégié (doit être REFUSÉ)
+      - name: Test négatif 2 - pod privilégié (doit être REFUSÉ par Pod Security)
         run: |
-          cat <<'YAML' > privileged.yaml
-          apiVersion: v1
-          kind: Pod
-          metadata: { name: privilegie, namespace: staging }
-          spec:
-            containers:
-              - name: x
-                image: ${IMAGE}@${DIGEST}
-                securityContext: { privileged: true }
-          YAML
-          sed -i "s|\${IMAGE}|$IMAGE|; s|\${DIGEST}|$DIGEST|" privileged.yaml
-          if kubectl apply -f privileged.yaml 2> refus2.txt; then
+          sed "s|IMAGE_A_REMPLACER|$IMAGE@$DIGEST|" deploy/tests-negatifs/pod-privilegie.yaml > priv.yaml
+          if kubectl apply -f priv.yaml 2> refus2.txt; then
             echo "❌ Pod privilégié accepté"; exit 1
           fi
           cat refus2.txt
+          grep -q "PodSecurity" refus2.txt || { echo "❌ refus inattendu"; exit 1; }
           echo "- ✅ Pod privilégié refusé (Pod Security restricted)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Déploiement Helm (rolling update, rollback automatique si échec)

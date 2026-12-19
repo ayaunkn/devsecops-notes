@@ -1,0 +1,12 @@
+# Pod avec NOTRE image signée MAIS en mode privilégié.
+# Attendu : REFUSÉ par Pod Security Standards "restricted".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-privilegie
+  namespace: staging
+spec:
+  containers:
+    - name: app
+      image: IMAGE_A_REMPLACER
+      securityContext: { privileged: true }

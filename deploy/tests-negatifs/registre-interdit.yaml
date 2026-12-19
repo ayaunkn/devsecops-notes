@@ -1,0 +1,18 @@
+# Pod conforme à Pod Security "restricted" MAIS image d'un registre non autorisé (Docker Hub nginx).
+# Attendu : REFUSÉ par la politique Kyverno restrict-image-registries.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: registre-interdit
+  namespace: staging
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: nginx
+      image: nginx:latest
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: ["ALL"] }
