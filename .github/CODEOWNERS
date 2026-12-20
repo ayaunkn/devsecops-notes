@@ -1,0 +1,10 @@
+# Toute modification de ces fichiers sensibles exige la revue de leur propriétaire.
+# (combiné à la règle "Require review from Code Owners" de la protection de branche)
+*                         @ayaunkn
+/.github/                 @ayaunkn
+/deploy/                  @ayaunkn
+/Dockerfile               @ayaunkn
+/SECURITY-POLICY.md       @ayaunkn
+/.zap/                    @ayaunkn
+/.trivyignore             @ayaunkn
+/.gitleaksignore          @ayaunkn

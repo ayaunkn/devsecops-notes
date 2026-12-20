@@ -12,3 +12,4 @@
 90022	FAIL	Application Error Disclosure
 10035	WARN	Strict-Transport-Security Header (staging en HTTP)
 90005	IGNORE	Sec-Fetch-Dest Header is Missing (en-tete envoye par le navigateur, pas par le serveur : faux positif documente)
+10049	IGNORE	Non-Storable Content (voulu : Cache-Control no-store pour ne pas mettre en cache des donnees)

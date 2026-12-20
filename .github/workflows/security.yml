@@ -14,23 +14,24 @@ permissions:
   contents: read
 
 env:
-  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
-  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
 jobs:
   secrets:
     name: Secrets (Gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0          # tout l'historique : un secret supprimé reste dans Git
       - name: Gitleaks (BLOQUANT)
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo $GITLEAKS_IMAGE \
             git /repo --redact --verbose \
             --report-format sarif --report-path /repo/gitleaks.sarif
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: rapport-gitleaks
@@ -41,8 +42,10 @@ jobs:
     name: SAST (Semgrep + Bandit)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - run: pip install semgrep==1.190.0 bandit[sarif]==1.9.4
@@ -58,7 +61,7 @@ jobs:
         run: bandit -r app -f sarif -o bandit.sarif --exit-zero
       - name: Bandit - sévérité HIGH (BLOQUANT)
         run: bandit -r app --severity-level high --confidence-level medium
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: rapports-sast
@@ -68,8 +71,10 @@ jobs:
     name: SCA (pip-audit + Trivy)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - run: pip install pip-audit==2.10.1
@@ -84,13 +89,27 @@ jobs:
           docker run --rm -v "$PWD:/src" $TRIVY_IMAGE fs /src \
             --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
             --ignorefile /src/.trivyignore --exit-code 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: rapports-sca
           path: |
             pip-audit.json
             trivy-fs.sarif
+
+  workflows:
+    name: Sécurité des workflows (zizmor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install zizmor==1.33.1
+      - name: zizmor - injections, actions non épinglées, permissions (BLOQUANT)
+        run: zizmor --offline --format plain .github/workflows/
 
   # Publication dans l'onglet "Security > Code scanning" de GitHub
   # (gratuit pour les dépôts publics ; ignoré sans erreur sinon).
@@ -103,12 +122,14 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: rapports
           merge-multiple: true
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         continue-on-error: true
         with:
           sarif_file: rapports
