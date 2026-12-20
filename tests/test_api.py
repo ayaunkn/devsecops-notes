@@ -53,3 +53,13 @@ def test_db_password_from_file(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_HOST", "notes-db")
     url = database_url_from_env()
     assert url.password == "s3cr3t" and url.host == "notes-db"
+
+
+def test_diag_dns_rejects_injection(client):
+    r = client.get("/api/diag/dns", query_string={"host": "example.com; cat /etc/passwd"})
+    assert r.status_code == 400
+
+
+def test_diag_dns_localhost(client):
+    r = client.get("/api/diag/dns", query_string={"host": "localhost"})
+    assert r.status_code == 200 and r.json["adresses"]

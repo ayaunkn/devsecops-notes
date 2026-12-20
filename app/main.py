@@ -63,6 +63,10 @@ def create_app(database_url=None):
         h["Cache-Control"] = "no-store"  # ZAP 10049 : pas de mise en cache des données
         return resp
 
+    from app.diag import bp as diag_bp
+
+    app.register_blueprint(diag_bp)
+
     @app.get("/health")
     def health():
         return {"status": "ok"}

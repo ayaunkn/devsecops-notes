@@ -80,10 +80,17 @@ cluster Kubernetes éphémère (kind) → Kyverno + namespace *restricted* → 2
 Voir [docs/SECURITE-CHAINE-CICD.md](docs/SECURITE-CHAINE-CICD.md) : contrôles OWASP Top 10 CI/CD,
 mesure avant/après, et configuration GitHub (ruleset, commits signés).
 
+## Centralisation, métriques et démo (Phase 6)
+
+- Workflow **Metrics** → tableau de bord HTML (durées, succès, livraisons bloquées, MTTR) :
+  [docs/METRIQUES-ET-DEFECTDOJO.md](docs/METRIQUES-ET-DEFECTDOJO.md)
+- Import DefectDojo : `scripts/defectdojo_import.py`
+- Démonstration de soutenance : [docs/DEMO.md](docs/DEMO.md)
+
 ## Roadmap
 - [x] Phase 1 : app + CI de base
 - [x] Phase 2 : Gitleaks, Semgrep/Bandit, Trivy/pip-audit (SCA), Dependabot
 - [x] Phase 3 : Hadolint, Checkov, Trivy image, Syft (SBOM), Cosign
 - [x] Phase 4 : staging Kubernetes (kind) via Helm, Kyverno, Pod Security, OWASP ZAP
 - [x] Phase 5 : épinglage SHA/digest, zizmor, Scorecard, CODEOWNERS, ruleset, commits signés
-- [ ] Phase 6 : DefectDojo, métriques, démo
+- [x] Phase 6 : métriques automatiques, DefectDojo, triage, scénario de démo

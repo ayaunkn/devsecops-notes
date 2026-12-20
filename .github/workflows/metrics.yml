@@ -1,0 +1,36 @@
+name: Metrics
+
+# Phase 6 : métriques DevSecOps (durée des pipelines, taux de succès, livraisons bloquées,
+# vulnérabilités ouvertes, MTTR, délai Dependabot) -> tableau de bord HTML en artefact.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # chaque lundi 7h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metrics:
+    name: Tableau de bord DevSecOps
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read            # historique des pipelines
+      security-events: read    # alertes code scanning (vulnérabilités, MTTR)
+      pull-requests: read      # PR Dependabot
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Calcul des métriques
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/metrics.py metrics
+          cat metrics/metrics.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tableau-de-bord-devsecops
+          path: metrics/

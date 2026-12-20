@@ -119,7 +119,7 @@ jobs:
           mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
             zap-baseline.py -t http://localhost:8080 -c rules.tsv -a -j -I \
-            -r zap-report.html -J zap-report.json -w zap-report.md
+            -r zap-report.html -J zap-report.json -x zap-report.xml -w zap-report.md
 
       - name: Résumé ZAP
         if: always()
