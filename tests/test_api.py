@@ -34,7 +34,10 @@ def test_delete_note(client):
 def test_security_headers(client):
     r = client.get("/")
     assert r.headers["X-Frame-Options"] == "DENY"
-    assert "Content-Security-Policy" in r.headers
+    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    assert "Permissions-Policy" in r.headers
+    assert r.headers["Cross-Origin-Embedder-Policy"] == "require-corp"
+    assert r.headers["Cache-Control"] == "no-store"
 
 
 def test_xss_escaped(client):

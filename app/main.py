@@ -48,10 +48,19 @@ def create_app(database_url=None):
 
     @app.after_request
     def security_headers(resp):
-        resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["X-Frame-Options"] = "DENY"
-        resp.headers["Content-Security-Policy"] = "default-src 'self'"
-        resp.headers["Referrer-Policy"] = "no-referrer"
+        h = resp.headers
+        h["X-Content-Type-Options"] = "nosniff"
+        h["X-Frame-Options"] = "DENY"
+        # CSP complète : directives sans repli explicites (corrige ZAP 10055)
+        h["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'"
+        )
+        h["Referrer-Policy"] = "no-referrer"
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"  # ZAP 10063
+        h["Cross-Origin-Embedder-Policy"] = "require-corp"  # ZAP 90004
+        h["Cross-Origin-Opener-Policy"] = "same-origin"
+        h["Cross-Origin-Resource-Policy"] = "same-origin"
+        h["Cache-Control"] = "no-store"  # ZAP 10049 : pas de mise en cache des données
         return resp
 
     @app.get("/health")
