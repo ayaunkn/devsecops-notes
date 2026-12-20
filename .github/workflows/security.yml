@@ -31,7 +31,7 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo $GITLEAKS_IMAGE \
             git /repo --redact --verbose \
             --report-format sarif --report-path /repo/gitleaks.sarif
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rapport-gitleaks
@@ -61,7 +61,7 @@ jobs:
         run: bandit -r app -f sarif -o bandit.sarif --exit-zero
       - name: Bandit - sévérité HIGH (BLOQUANT)
         run: bandit -r app --severity-level high --confidence-level medium
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rapports-sast
@@ -89,7 +89,7 @@ jobs:
           docker run --rm -v "$PWD:/src" $TRIVY_IMAGE fs /src \
             --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
             --ignorefile /src/.trivyignore --exit-code 1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rapports-sca

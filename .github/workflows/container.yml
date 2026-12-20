@@ -34,7 +34,7 @@ jobs:
       - run: pip install checkov==3.4.15
       - name: Checkov - IaC (BLOQUANT)
         run: checkov -d . --config-file .checkov.yaml -o cli -o sarif --output-file-path console,checkov.sarif
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rapport-checkov
@@ -79,7 +79,7 @@ jobs:
             "$IMAGE:${{ github.sha }}" \
             -o cyclonedx-json=/out/sbom.cdx.json -o spdx-json=/out/sbom.spdx.json
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: sbom-et-scan-image
