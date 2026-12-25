@@ -1,0 +1,1 @@
+- Injection de commande dans app/diag.py : bloquee par Semgrep et Bandit, puis corrigee.
