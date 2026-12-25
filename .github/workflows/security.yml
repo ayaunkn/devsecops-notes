@@ -67,8 +67,10 @@ jobs:
           semgrep scan --config p/python --config p/flask --config p/owasp-top-ten \
             --metrics=off --severity ERROR --error
       - name: Bandit - rapport complet (audit)
+        if: ${{ !cancelled() }}   # même si Semgrep a déjà bloqué : deux avis indépendants
         run: bandit -r app -f sarif -o bandit.sarif --exit-zero
       - name: Bandit - sévérité HIGH (BLOQUANT)
+        if: ${{ !cancelled() }}   # même si Semgrep a déjà bloqué : deux avis indépendants
         run: bandit -r app --severity-level high --confidence-level medium
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
