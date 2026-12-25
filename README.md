@@ -67,7 +67,8 @@ navigateur ou une autre adresse sans HTTPS, définir `COOKIE_SECURE=false`, en l
 
 ## Pipeline (Phase 1)
 
-`.github/workflows/ci.yml` : lint (ruff) → tests + couverture (pytest) → build de l'image → smoke test.
+`.github/workflows/ci.yml` : lint (ruff) → tests, couverture ≥ 85 % (pytest) → build et démarrage
+avec PostgreSQL → tests fonctionnels → scan **OWASP ZAP** connecté, avant la fusion.
 
 Bonnes pratiques déjà appliquées : Dockerfile multi-stage, utilisateur non root (uid 10001),
 image `slim`, HEALTHCHECK, `.dockerignore`, conteneur `read_only` + `no-new-privileges`,
