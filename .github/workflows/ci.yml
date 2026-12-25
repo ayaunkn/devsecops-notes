@@ -9,10 +9,19 @@ on:
 permissions:
   contents: read
 
+# Un nouveau push sur une PR annule l'analyse du commit précédent ; sur main, tout va au bout
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
 jobs:
   lint-test:
     name: Lint + tests unitaires
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -24,8 +33,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Lint (ruff)
         run: ruff check .
-      - name: Tests (pytest + couverture)
-        run: pytest --cov=app --cov-report=term --cov-report=xml
+      - name: Tests (pytest, couverture >= 85 %)
+        run: pytest --cov=app --cov-report=term --cov-report=xml --cov-fail-under=85
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage
@@ -35,14 +44,30 @@ jobs:
     name: Build de l'image Docker
     needs: lint-test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Build
-        run: docker build -t notes-app:${{ github.sha }} .
-      - name: Smoke test
+      - name: Build + démarrage avec PostgreSQL (docker compose)
         run: |
-          docker run -d --name app -p 8000:8000 -e DATABASE_URL=sqlite:////tmp/notes.db notes-app:${{ github.sha }}
-          for i in $(seq 1 20); do curl -fs http://localhost:8000/health && exit 0; sleep 1; done
-          docker logs app; exit 1
+          cp .env.example .env
+          docker compose up -d --build
+      - name: Tests fonctionnels
+        run: bash scripts/verifier_app.sh http://localhost:8000 "$RUNNER_TEMP/zap-token"
+      - name: DAST avant fusion - OWASP ZAP baseline authentifié (BLOQUANT sur les règles FAIL)
+        run: |
+          mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
+          ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$RUNNER_TEMP/zap-token")"
+          export ZAP_AUTH_HEADER_VALUE
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
+            zap-baseline.py -t http://localhost:8000 -c rules.tsv -a -j -I -r zap-report.html
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: rapport-zap-avant-fusion
+          path: zap/
+          if-no-files-found: ignore
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --tail=50

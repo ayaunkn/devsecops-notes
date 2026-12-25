@@ -1,0 +1,6 @@
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="title">Titre</label>
+<input id="title" name="title" required maxlength="{{ title_max }}" value="{{ values.title }}">
+<label for="content">Contenu</label>
+<textarea id="content" name="content" rows="{{ rows }}" maxlength="{{ content_max }}">
+{{ values.content }}</textarea>

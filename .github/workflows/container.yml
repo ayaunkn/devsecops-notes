@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Un nouveau push sur une PR annule l'analyse du commit précédent ; sur main, tout va au bout
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   HADOLINT_IMAGE: hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569
   TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -22,6 +27,7 @@ jobs:
   lint-iac:
     name: Hadolint + Checkov
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -45,6 +51,7 @@ jobs:
     name: Build, scan, SBOM, signature
     needs: lint-iac
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write       # push vers ghcr.io
@@ -128,6 +135,7 @@ jobs:
     needs: [lint-iac, build-scan-sign]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write

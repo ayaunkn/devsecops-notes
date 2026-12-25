@@ -13,6 +13,10 @@ puis on durcit les seuils phase après phase.
 | SAST | Bandit | CI | SARIF | sévérité **HIGH** (confiance ≥ medium) |
 | SCA | Trivy fs | CI | SARIF (+ licences) | CVE **CRITICAL ou HIGH avec correctif disponible** |
 | SCA | pip-audit | CI | JSON | jamais (audit, recoupement avec Trivy) |
+| Tests | pytest-cov | CI | XML | couverture **< 85 %** |
+
+Ces contrôles tournent à chaque PR, à chaque push sur `main` et **chaque lundi**, car une CVE peut
+être publiée sans que le code change.
 
 ### Phase 3 : conteneurs et chaîne d'approvisionnement
 
@@ -36,7 +40,7 @@ Règle de déploiement : **seule une image référencée par digest, signée par
 | Pod Security Standards | label `restricted` sur le namespace | conteneur root, privilégié, capacités, pas de seccomp |
 | Manifestes K8s / Helm | Checkov | tout check en échec |
 | Déploiement | Helm `--rollback-on-failure` | pods non prêts → retour automatique à la version précédente |
-| DAST | OWASP ZAP baseline | règle classée **FAIL** dans `.zap/rules.tsv` (en-têtes de sécurité, XSS, SQLi, cookies…) |
+| DAST (Pull Request puis staging) | OWASP ZAP baseline, connecté avec un compte jetable | règle classée **FAIL** dans `.zap/rules.tsv` (en-têtes de sécurité, XSS, SQLi, cookies…) |
 
 ## 3. Délais de correction (SLA)
 | Sévérité (CVSS) | Délai |

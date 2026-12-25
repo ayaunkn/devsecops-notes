@@ -30,6 +30,7 @@ spec:
             - { name: DB_USER, value: {{ .Values.postgres.user | quote }} }
             - { name: DB_NAME, value: {{ .Values.postgres.database | quote }} }
             - { name: DB_PASSWORD_FILE, value: /run/secrets/db/password }   # secret en fichier, pas en variable
+            - { name: SECRET_KEY_FILE, value: /run/secrets/session/key }   # commune aux réplicas
           securityContext:
             {{- include "notes.containerSecurity" . | nindent 12 }}
           resources: {{- toYaml .Values.resources.app | nindent 12 }}
@@ -43,10 +44,13 @@ spec:
           volumeMounts:
             - { name: tmp, mountPath: /tmp }   # gunicorn a besoin d'un /tmp inscriptible
             - { name: db-secret, mountPath: /run/secrets/db, readOnly: true }
+            - { name: session-secret, mountPath: /run/secrets/session, readOnly: true }
       volumes:
         - { name: tmp, emptyDir: {} }
         - name: db-secret
           secret: { secretName: notes-db }
+        - name: session-secret
+          secret: { secretName: notes-session }
 ---
 apiVersion: v1
 kind: Service

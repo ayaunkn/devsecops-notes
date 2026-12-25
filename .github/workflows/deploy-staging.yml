@@ -110,14 +110,15 @@ jobs:
       - name: Exposer l'application + tests fonctionnels
         run: |
           kubectl port-forward -n staging svc/notes 8080:80 > /dev/null 2>&1 &
-          for i in $(seq 1 30); do curl -fs http://localhost:8080/health && break; sleep 2; done
-          curl -fs -X POST http://localhost:8080/api/notes -H 'Content-Type: application/json' -d '{"title":"note staging"}'
-          curl -fs http://localhost:8080/api/notes | grep -q "note staging"
+          bash scripts/verifier_app.sh http://localhost:8080 "$RUNNER_TEMP/zap-token"
 
-      - name: DAST - OWASP ZAP baseline (BLOQUANT sur les règles FAIL)
+      - name: DAST - OWASP ZAP baseline authentifié (BLOQUANT sur les règles FAIL)
         run: |
+          # ZAP ajoute cet en-tête à ses requêtes : il voit aussi les pages derrière la connexion
+          ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$RUNNER_TEMP/zap-token")"
+          export ZAP_AUTH_HEADER_VALUE
           mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
-          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
             zap-baseline.py -t http://localhost:8080 -c rules.tsv -a -j -I \
             -r zap-report.html -J zap-report.json -x zap-report.xml -w zap-report.md
 

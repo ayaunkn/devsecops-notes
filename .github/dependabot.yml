@@ -1,12 +1,23 @@
 # Ouvre automatiquement des Pull Requests de mise à jour des dépendances
+# - cooldown : une version publiée depuis moins de 7 jours attend (paquet piégé souvent retiré avant)
+# - groups : les mises à jour mineures arrivent dans une seule PR ; les majeures restent séparées
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      python: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      images: { patterns: ["*"], update-types: [minor, patch] }
