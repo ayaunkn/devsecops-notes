@@ -7,8 +7,7 @@ Petite application **web + API + PostgreSQL** (Flask) servant de support à la c
 ```bash
 cp .env.example .env          # puis change le mot de passe
 docker compose up --build
-# http://localhost:8000  et  http://localhost:8000/api/notes
-curl -X POST localhost:8000/api/notes -H 'Content-Type: application/json' -d '{"title":"Hello"}'
+# http://localhost:8000 : créer un compte, puis écrire une note
 ```
 
 Sans Docker :
@@ -25,10 +24,46 @@ flask --app app.main run
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/health` | état de l'app |
-| GET | `/api/notes` | liste des notes |
+| POST | `/api/register` | créer un compte `{username, password}` |
+| POST | `/api/token` | se connecter `{username, password}`, renvoie un jeton valable 8 h |
+| DELETE | `/api/token` | révoquer le jeton utilisé |
+| GET | `/api/notes?q=mot` | lister ses notes, avec recherche facultative |
 | POST | `/api/notes` | créer `{title, content}` |
 | GET | `/api/notes/<id>` | lire une note |
+| PUT | `/api/notes/<id>` | remplacer `{title, content}` |
 | DELETE | `/api/notes/<id>` | supprimer |
+| GET | `/api/diag/dns?host=nom` | résolution DNS (support de la démo) |
+
+Les routes `/api/notes` exigent l'en-tête `Authorization: Bearer <jeton>` :
+
+```bash
+API=http://localhost:8000/api; JSON='Content-Type: application/json'
+BODY='{"username":"demo","password":"choisis une phrase longue"}'
+curl -X POST $API/register -H "$JSON" -d "$BODY"
+TOKEN=$(curl -s -X POST $API/token -H "$JSON" -d "$BODY" | jq -r .token)
+curl -X POST $API/notes -H "$JSON" -H "Authorization: Bearer $TOKEN" -d '{"title":"Hello"}'
+```
+
+## Sécurité de l'application
+
+| Risque | Protection | Code |
+|---|---|---|
+| Accès aux notes d'un autre (IDOR, OWASP A01) | chaque requête est filtrée par propriétaire ; la note d'un autre renvoie 404 | `app/notes.py` |
+| Vol de mots de passe | empreintes scrypt salées, 12 caractères minimum | `app/auth.py` |
+| Force brute (A07) | 5 échecs en 15 min par compte et adresse IP, puis 429 | `app/auth.py` |
+| Vol de session | cookie `HttpOnly`, `Secure`, `SameSite=Lax` ; jeton stocké haché et révoqué à la déconnexion | `app/auth.py` |
+| CSRF | jeton Flask-WTF sur tous les formulaires ; l'API ignore les cookies | `app/main.py` |
+| XSS et injection SQL (A03) | échappement Jinja, CSP sans script externe, requêtes paramétrées | `app/templates/`, `app/notes.py` |
+| Absence de traces (A09) | journal JSON : connexions, échecs, blocages, modifications de notes | `app/audit.py` |
+
+Limites connues : pas de réinitialisation de mot de passe ni de double authentification. Le formulaire
+d'inscription révèle qu'un nom est déjà pris. Derrière un proxy, l'adresse IP vue est celle du proxy.
+
+Une base créée avant l'ajout des comptes est mise à niveau au démarrage. Ses notes sont conservées,
+mais n'ont pas de propriétaire et ne s'affichent donc plus.
+
+Le cookie `Secure` fonctionne en HTTP sur `localhost` avec Chrome, Edge et Firefox. Pour un autre
+navigateur ou une autre adresse sans HTTPS, définir `COOKIE_SECURE=false`, en local uniquement.
 
 ## Pipeline (Phase 1)
 

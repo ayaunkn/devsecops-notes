@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Créer un compte{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block content %}
+<h1>Créer un compte</h1>
+<form method="post" action="{{ url_for('auth.register_submit') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="username">Nom d'utilisateur</label>
+  <input id="username" name="username" required minlength="3" maxlength="30" autocomplete="username" autocapitalize="none">
+  <label for="password">Mot de passe</label>
+  <input id="password" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-help">
+  <p id="password-help" class="help">12 caractères minimum, sans le nom d'utilisateur. Une phrase est facile à retenir.</p>
+  <button>Créer le compte</button>
+</form>
+<p class="other">Déjà un compte ? <a href="{{ url_for('auth.login') }}">Se connecter</a></p>
+{% endblock %}

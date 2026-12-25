@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Modifier la note{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block content %}
+<h1>Modifier la note</h1>
+<form method="post" action="{{ url_for('notes.edit_submit', note_id=note_id) }}">
+  {% with values = note, rows = 12 %}{% include "_note_fields.html" %}{% endwith %}
+  <div class="actions"><button>Enregistrer</button><a href="{{ url_for('notes.index') }}">Annuler</a></div>
+</form>
+{% endblock %}

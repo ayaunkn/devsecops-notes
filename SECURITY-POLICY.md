@@ -36,7 +36,7 @@ Règle de déploiement : **seule une image référencée par digest, signée par
 | Pod Security Standards | label `restricted` sur le namespace | conteneur root, privilégié, capacités, pas de seccomp |
 | Manifestes K8s / Helm | Checkov | tout check en échec |
 | Déploiement | Helm `--rollback-on-failure` | pods non prêts → retour automatique à la version précédente |
-| DAST | OWASP ZAP baseline | règle classée **FAIL** dans `.zap/rules.tsv` (en-têtes de sécurité, XSS, SQLi, cookies…) |
+| DAST | OWASP ZAP baseline, connecté avec un compte jetable | règle classée **FAIL** dans `.zap/rules.tsv` (en-têtes de sécurité, XSS, SQLi, cookies…) |
 
 ## 3. Délais de correction (SLA)
 | Sévérité (CVSS) | Délai |

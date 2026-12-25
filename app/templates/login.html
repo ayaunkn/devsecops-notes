@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block content %}
+<h1>Connexion</h1>
+<form method="post" action="{{ url_for('auth.login') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="username">Nom d'utilisateur</label>
+  <input id="username" name="username" required maxlength="30" autocomplete="username" autocapitalize="none">
+  <label for="password">Mot de passe</label>
+  <input id="password" name="password" type="password" required maxlength="128" autocomplete="current-password">
+  <button>Se connecter</button>
+</form>
+<p class="other">Pas encore de compte ? <a href="{{ url_for('auth.register_form') }}">Créer un compte</a></p>
+{% endblock %}

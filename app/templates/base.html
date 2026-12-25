@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Notes{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="{{ url_for('notes.index') }}">Notes</a>
+    {% if g.username %}
+    <form method="post" action="{{ url_for('auth.logout') }}" class="session">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span>{{ g.username }}</span>
+      <button class="quiet">Se déconnecter</button>
+    </form>
+    {% endif %}
+  </header>
+  <main class="{% block layout %}{% endblock %}">
+    {% for message in get_flashed_messages() %}<p class="message" role="status">{{ message }}</p>{% endfor %}
+    {% if error %}<p class="message error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

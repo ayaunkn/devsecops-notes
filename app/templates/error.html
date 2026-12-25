@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Erreur{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block content %}
+<h1>{{ message }}</h1>
+<p><a href="{{ url_for('notes.index') }}">Retour aux notes</a></p>
+{% endblock %}

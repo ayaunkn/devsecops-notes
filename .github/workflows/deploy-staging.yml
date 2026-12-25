@@ -111,13 +111,25 @@ jobs:
         run: |
           kubectl port-forward -n staging svc/notes 8080:80 > /dev/null 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:8080/health && break; sleep 2; done
-          curl -fs -X POST http://localhost:8080/api/notes -H 'Content-Type: application/json' -d '{"title":"note staging"}'
-          curl -fs http://localhost:8080/api/notes | grep -q "note staging"
+          API=http://localhost:8080/api
+          JSON='Content-Type: application/json'
+          # sans jeton, l'API doit refuser
+          [ "$(curl -s -o /dev/null -w '%{http_code}' $API/notes)" = 401 ] || { echo "❌ API accessible sans authentification"; exit 1; }
+          # compte jetable : mot de passe aléatoire, cluster détruit à la fin du job
+          BODY=$(jq -n --arg p "$(openssl rand -hex 16)" '{username: "staging-zap", password: $p}')
+          curl -fsS -o /dev/null -X POST $API/register -H "$JSON" -d "$BODY"
+          (umask 077; curl -fsS -X POST $API/token -H "$JSON" -d "$BODY" | jq -er .token > "$RUNNER_TEMP/zap-token")
+          AUTH="Authorization: Bearer $(cat "$RUNNER_TEMP/zap-token")"
+          curl -fsS -X POST $API/notes -H "$JSON" -H "$AUTH" -d '{"title":"note staging"}'
+          curl -fsS $API/notes -H "$AUTH" | grep -q "note staging"
 
-      - name: DAST - OWASP ZAP baseline (BLOQUANT sur les règles FAIL)
+      - name: DAST - OWASP ZAP baseline authentifié (BLOQUANT sur les règles FAIL)
         run: |
+          # ZAP ajoute cet en-tête à ses requêtes : il voit aussi les pages derrière la connexion
+          ZAP_AUTH_HEADER_VALUE="Bearer $(cat "$RUNNER_TEMP/zap-token")"
+          export ZAP_AUTH_HEADER_VALUE
           mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
-          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
+          docker run --rm --network host -e ZAP_AUTH_HEADER_VALUE -v "$PWD/zap:/zap/wrk:rw" $ZAP_IMAGE \
             zap-baseline.py -t http://localhost:8080 -c rules.tsv -a -j -I \
             -r zap-report.html -J zap-report.json -x zap-report.xml -w zap-report.md
 

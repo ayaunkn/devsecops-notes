@@ -1,14 +1,36 @@
-<!doctype html>
-<html lang="fr">
-<head><meta charset="utf-8"><title>Notes DevSecOps</title></head>
-<body>
-  <h1>Notes</h1>
-  <ul>
+{% extends "base.html" %}
+{% block layout %}board{% endblock %}
+{% block content %}
+<section class="compose">
+  <h1>Nouvelle note</h1>
+  <form method="post" action="{{ url_for('notes.create') }}">
+    {% with values = draft or {}, rows = 6 %}{% include "_note_fields.html" %}{% endwith %}
+    <button>Ajouter</button>
+  </form>
+</section>
+<section class="list">
+  <form method="get" action="{{ url_for('notes.index') }}" class="search" role="search">
+    <input type="search" name="q" value="{{ q }}" maxlength="200" aria-label="Rechercher dans mes notes" placeholder="Titre ou contenu">
+    <button class="quiet">Rechercher</button>
+  </form>
   {% for n in notes %}
-    <li><strong>{{ n.title }}</strong> : {{ n.content }}</li>
+  <article>
+    <h2>{{ n.title }}</h2>
+    {% if n.content %}<p class="content">{{ n.content }}</p>{% endif %}
+    <footer>
+      <span class="date">{% if n.updated_at %}{{ n.updated_at | date }}{% endif %}</span>
+      <a href="{{ url_for('notes.edit', note_id=n.id) }}" aria-label="Modifier {{ n.title }}">Modifier</a>
+      <details>
+        <summary aria-label="Supprimer {{ n.title }}">Supprimer</summary>
+        <form method="post" action="{{ url_for('notes.remove', note_id=n.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="danger">Supprimer définitivement</button>
+        </form>
+      </details>
+    </footer>
+  </article>
   {% else %}
-    <li>Aucune note. Utilise POST /api/notes pour en créer.</li>
+  <p class="empty">{% if q %}Aucune note ne contient « {{ q }} ». <a href="{{ url_for('notes.index') }}">Voir toutes les notes</a>{% else %}Tu n'as pas encore de note. Écris la première avec le formulaire.{% endif %}</p>
   {% endfor %}
-  </ul>
-</body>
-</html>
+</section>
+{% endblock %}
